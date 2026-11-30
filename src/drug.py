@@ -1,5 +1,6 @@
 from typing import Any
 import json
+import re
 from pathlib import Path
 from collections import defaultdict
 
@@ -9,8 +10,14 @@ def normalize_name(name: str) -> str:
 
 
 def is_placebo_intervention(intervention: dict[str, Any]) -> bool:
-    name = normalize_name(intervention.get("name", ""))
-    return "placebo" in name
+    """Placebo only: every part of the name mentions placebo.
+
+    "Placebo oral tablet" -> True
+    "PLL001 or placebo ..." / "TBN tablet / Placebo" -> False (a drug and its placebo)
+    """
+    name = normalize_name(intervention.get("name") or "")
+    parts = [p for p in re.split(r"\s+or\s+|\s+and\s+|/|\+", name) if p.strip()]
+    return bool(parts) and all("placebo" in p for p in parts)
 
 
 def get_drug_names(row: dict[str, Any]) -> set[str]:

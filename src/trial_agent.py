@@ -79,10 +79,11 @@ AGENT_INSTRUCTIONS = (
 )
 
 
-# ---- Web search: run by code, not by the model. Query = <NCT> ALS <state> ----
+# ---- Web search: run by code, not by the model. Query = <NCT> <disease term> <state> ----
 
-def web_queries(row: dict) -> list[str]:
-    """One query per trial; UNKNOWN status gets both 'results' and 'stopped'."""
+def web_queries(row: dict, disease_term: str) -> list[str]:
+    """One query per trial; UNKNOWN status gets both 'results' and 'stopped'.
+    disease_term is the short name used in searches, e.g. "ALS"."""
     status = row["overall_status"]
     if status in STOPPED:
         states = ["stopped"]
@@ -92,14 +93,14 @@ def web_queries(row: dict) -> list[str]:
         states = ["recruiting"]
     else:  # UNKNOWN, or a status we have not seen
         states = ["results", "stopped"]
-    return [f"{row['nct_id']} ALS {s}" for s in states]
+    return [f"{row['nct_id']} {disease_term} {s}" for s in states]
 
 
-def search_results_text(row: dict) -> str:
+def search_results_text(row: dict, disease_term: str) -> tuple[str, list[str]]:
     """Search results as text for the model (URL, title, short snippet) + their URLs,
     the only pages the agent may fetch."""
     lines, urls = [], []
-    for query in web_queries(row):
+    for query in web_queries(row, disease_term):
         print(f"  web search: {query}")
         lines.append(f"Web search: {query}")
         for r in web.web_search(query):
@@ -230,9 +231,11 @@ graph.add_edge("answer", END)
 app = graph.compile()
 
 
-def run_agent(row: dict, abstracts: list[dict], run_id: str) -> TrialSummary:
+def run_agent(
+    row: dict, abstracts: list[dict], run_id: str, disease_term: str
+) -> TrialSummary:
     text, sources = build_sources(row, abstracts)
-    results_text, urls = search_results_text(row)
+    results_text, urls = search_results_text(row, disease_term)
     final = app.invoke(
         {
             "messages": [

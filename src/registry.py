@@ -139,7 +139,7 @@ def flatten_study(study: dict[str, Any]) -> dict[str, Any]:
     return row
 
 
-DRUG_TYPES = {"DRUG", "BIOLOGICAL", "GENETIC"}
+DRUG_TYPES = {"DRUG", "BIOLOGICAL", "GENETIC", "COMBINATION_PRODUCT"}
 
 
 def is_drug_trial(row) -> bool:
