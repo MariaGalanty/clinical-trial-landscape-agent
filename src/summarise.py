@@ -9,9 +9,9 @@ from llm_log import logged_call
 from schemas import ClaimSourceValidated, Source, Status, SummariserOutput, TrialSummary
 from pubmed import fetch_abstract_cached, search_pubmed_cached
 
-MODEL = "gpt-5.4"
+MODEL = "gpt-5.4-mini"
 REASONING_EFFORT = "low"
-HANDLER = f"summariser_v5_{REASONING_EFFORT}"  # v5: status from claim topics (found / ongoing)
+HANDLER = f"summariser_v5_{MODEL}_{REASONING_EFFORT}"  # v5: status from claim topics (found / ongoing)
 REGISTRY_FIELDS = ("brief_title", "overall_status", "why_stopped", "brief_summary")
 
 INSTRUCTIONS = """You summarise what is known about the outcome of one clinical trial.
@@ -154,6 +154,8 @@ def registry_part(row: dict, run_id: str) -> dict:
         "why_stopped_text": row["why_stopped"],
         "searched_at": datetime.now(timezone.utc),
         "run_id": run_id,
+        "acronym": row.get("acronym"),
+        "primary_endpoint": row.get("primary_endpoint"),
     }
 
 

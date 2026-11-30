@@ -8,6 +8,8 @@ from urllib.parse import urlencode
 from typing import Any
 from pathlib import Path
 
+from drug import is_placebo_intervention
+
 
 def fetch_one_page(
     condition: str, page_size: int = 3, page_token: str | None = None
@@ -126,15 +128,25 @@ def flatten_study(study: dict[str, Any]) -> dict[str, Any]:
         "locations": protocol.get("contactsLocationsModule", {}).get("locations", []),
         "has_results": study.get("hasResults", False),
         "references": references,  # PubMed IDs + type (BACKGROUND / RESULT / DERIVED)
+        "acronym": identification.get("acronym"),
+        "primary_endpoint": "; ".join(
+            o.get("measure", "")
+            for o in protocol.get("outcomesModule", {}).get("primaryOutcomes", [])
+        )
+        or None,
     }
 
     return row
 
 
+DRUG_TYPES = {"DRUG", "BIOLOGICAL", "GENETIC"}
+
+
 def is_drug_trial(row) -> bool:
-    return any(
-        intervention.get("type") == "DRUG"
-        for intervention in row.get("interventions", [])
+    """Interventional trial with at least one drug-like intervention that is not a placebo."""
+    return row.get("study_type") == "INTERVENTIONAL" and any(
+        i.get("type") in DRUG_TYPES and not is_placebo_intervention(i)
+        for i in row.get("interventions", [])
     )
 
 

@@ -27,7 +27,7 @@ from summarise import (
 
 MAX_TOOL_CALLS = 5
 PAGE_CHARS = 20000
-HANDLER = f"trial_agent_v8_{REASONING_EFFORT}"  # v8: status from claim topics (found / ongoing)
+HANDLER = f"trial_agent_v8_{MODEL}_{REASONING_EFFORT}"  # v8: status from claim topics (found / ongoing)
 
 AGENT_INSTRUCTIONS = (
     INSTRUCTIONS
