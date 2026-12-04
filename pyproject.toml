@@ -30,7 +30,7 @@ build-backend = "setuptools.build_meta"
 package-dir = { "" = "src" }
 py-modules = [
     "registry", "pubmed", "drug", "schemas", "summarise", "llm_log",
-    "report", "web", "trial_agent",
+    "report", "web", "trial_agent", "chain",
 ]
 
 [tool.pytest.ini_options]
