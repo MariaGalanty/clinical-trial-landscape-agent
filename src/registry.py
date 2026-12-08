@@ -134,9 +134,77 @@ def flatten_study(study: dict[str, Any]) -> dict[str, Any]:
             for o in protocol.get("outcomesModule", {}).get("primaryOutcomes", [])
         )
         or None,
+        "results": format_results(study),  # posted primary outcome results, or None
     }
 
     return row
+
+
+RESULTS_MAX_CHARS = 4000  # keeps the prompt small; long per-visit tables are cut
+
+
+def format_results(study: dict[str, Any]) -> str | None:
+    """Results posted on ClinicalTrials.gov for the PRIMARY outcomes, as compact text.
+
+    Per outcome: title, time frame, the value per group (e.g. drug vs placebo) and,
+    if the sponsor posted one, the statistical test with its p-value. None if no results.
+    """
+    measures = (
+        study.get("resultsSection", {})
+        .get("outcomeMeasuresModule", {})
+        .get("outcomeMeasures", [])
+    )
+    primary = [m for m in measures if m.get("type") == "PRIMARY"]
+    if not primary:
+        return None
+
+    lines = ["Results posted on ClinicalTrials.gov by the sponsor (primary outcomes):"]
+    for i, m in enumerate(primary, 1):
+        groups = {g["id"]: g.get("title", g["id"]) for g in m.get("groups", [])}
+        n_by_group = {
+            c["groupId"]: c.get("value")
+            for d in m.get("denoms", [])[:1]  # first denominator = participants
+            for c in d.get("counts", [])
+        }
+        stat = ", ".join(x for x in (m.get("paramType"), m.get("dispersionType")) if x)
+        unit = m.get("unitOfMeasure", "")
+        lines.append(
+            f"Primary outcome {i}: {m.get('title', '?')} ({m.get('timeFrame', 'time frame not given')})."
+            f" Measure: {stat.lower().replace('_', ' ')}{', ' + unit if unit else ''}."
+        )
+        for cls in m.get("classes", []):
+            for cat in cls.get("categories", []):
+                label = " / ".join(x for x in (cls.get("title"), cat.get("title")) if x)
+                for v in cat.get("measurements", []):
+                    spread = v.get("spread") or (
+                        f"{v['lowerLimit']} to {v['upperLimit']}"
+                        if v.get("lowerLimit") and v.get("upperLimit")
+                        else None
+                    )
+                    n = n_by_group.get(v.get("groupId"))
+                    lines.append(
+                        f"  - {groups.get(v.get('groupId'), v.get('groupId'))}"
+                        f"{f' (n={n})' if n else ''}{f' [{label}]' if label else ''}: "
+                        f"{v.get('value', 'NA')}{f' ({spread})' if spread else ''}"
+                    )
+        for a in m.get("analyses", []):
+            compared = " vs ".join(groups.get(g, g) for g in a.get("groupIds", []))
+            parts = [a.get("statisticalMethod"), f"p={a['pValue']}" if a.get("pValue") else None]
+            if a.get("paramType") and a.get("paramValue"):
+                ci = (
+                    f" (CI {a['ciLowerLimit']} to {a['ciUpperLimit']})"
+                    if a.get("ciLowerLimit") and a.get("ciUpperLimit")
+                    else ""
+                )
+                parts.append(f"{a['paramType']} {a['paramValue']}{ci}")
+            parts = [p for p in parts if p]
+            if parts:
+                lines.append(f"  Analysis ({compared}): {'; '.join(parts)}")
+
+    text = "\n".join(lines)
+    if len(text) > RESULTS_MAX_CHARS:
+        text = text[:RESULTS_MAX_CHARS] + "\n  [cut: more rows on ClinicalTrials.gov]"
+    return text
 
 
 DRUG_TYPES = {"DRUG", "BIOLOGICAL", "GENETIC", "COMBINATION_PRODUCT"}
