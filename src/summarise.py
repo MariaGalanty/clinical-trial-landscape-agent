@@ -11,8 +11,8 @@ from pubmed import fetch_abstract_cached, search_pubmed_cached
 
 MODEL = "gpt-5.4-mini"
 REASONING_EFFORT = "low"
-HANDLER = f"summariser_v5_{MODEL}_{REASONING_EFFORT}"  # v5: status from claim topics (found / ongoing)
-REGISTRY_FIELDS = ("brief_title", "overall_status", "why_stopped", "brief_summary")
+HANDLER = f"summariser_v6_{MODEL}_{REASONING_EFFORT}"  # v6: reads results posted in the registry
+REGISTRY_FIELDS = ("brief_title", "overall_status", "why_stopped", "brief_summary", "results")
 
 INSTRUCTIONS = """You summarise what is known about the outcome of one clinical trial.
 
@@ -35,6 +35,11 @@ Rules:
   Only use a paper if it is clearly about THIS trial, or if its results affected
   this trial (e.g. an open-label extension stopped because the parent trial did
   not meet its primary endpoint). Otherwise ignore it.
+- [registry:results] (if given) holds results the sponsor posted on ClinicalTrials.gov:
+  the value per group and sometimes a statistical test. Report the primary outcome
+  result from it with the key numbers (e.g. drug vs placebo, p-value). Call a result
+  significant or not significant only if a p-value or the source says so. If only one
+  group is reported, give the value without claiming a benefit.
 - If the sources say nothing about the outcome, return no claims.
 - Report outcomes only: results, safety findings, why the trial stopped, or
   progress. Do not report the trial's design (number of participants planned,
@@ -85,15 +90,24 @@ ONGOING = {
 OUTCOME_TOPICS = {"results", "stop_reason"}
 
 
-def decide_status(overall_status: str, claims: list[ClaimSourceValidated]) -> Status:
-    """found = a paper/web page reports the outcome. Registry facts alone never count.
+RESULTS_REF = "registry:results"  # results posted on ClinicalTrials.gov: real outcome evidence
 
-    - results or stop_reason from a paper/web page -> found
-    - ongoing trial: progress from a paper/web page -> found; nothing new -> ongoing
+
+def is_evidence(s: Source) -> bool:
+    """A paper, a web page or posted registry results. Other registry fields (title,
+    status, why_stopped, ...) only restate the record and never count as evidence."""
+    return s.kind != "registry" or s.reference == RESULTS_REF
+
+
+def decide_status(overall_status: str, claims: list[ClaimSourceValidated]) -> Status:
+    """found = a paper, web page or posted registry results report the outcome.
+
+    - results or stop_reason from evidence -> found
+    - ongoing trial: progress from evidence -> found; nothing new -> ongoing
     - finished/stopped/unknown trial with only progress news (e.g. "recruitment
       started in 2017") -> not_found: the outcome is still unknown
     """
-    external = [c for c in claims if any(s.kind != "registry" for s in c.sources)]
+    external = [c for c in claims if any(is_evidence(s) for s in c.sources)]
     if any(c.topic in OUTCOME_TOPICS for c in external):
         return "found"
     if overall_status in ONGOING:
@@ -183,7 +197,7 @@ def summarise_trial(row: dict, abstracts: list[dict], run_id: str) -> TrialSumma
     base = registry_part(row, run_id)
 
     # Nothing to summarise -> no LLM call, no cost
-    if not abstracts and not row.get("why_stopped"):
+    if not abstracts and not row.get("why_stopped") and not row.get("results"):
         return TrialSummary(
             **base,
             sources_fetched=sources,

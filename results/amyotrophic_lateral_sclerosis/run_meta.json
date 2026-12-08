@@ -10,5 +10,23 @@
  "summariser_handler": "summariser_v5_gpt-5.4-mini_low",
  "agent_handler": "trial_agent_v8_gpt-5.4-mini_low",
  "code_version": "9a73872-dirty",
- "last_resumed_at": "2026-12-02T08:55:37.896730+00:00"
+ "last_resumed_at": "2026-12-02T08:55:37.896730+00:00",
+ "reruns": [
+  {
+   "run_id": "amyotrophic_lateral_sclerosis-20261130-121601-rerun-20261208-150042",
+   "at": "2026-12-08T15:00:58",
+   "selection": "with posted registry results",
+   "n_trials": 5,
+   "summariser_handler": "summariser_v6_gpt-5.4-mini_low",
+   "agent_handler": "trial_agent_v9_gpt-5.4-mini_low"
+  },
+  {
+   "run_id": "amyotrophic_lateral_sclerosis-20261130-121601-rerun-20261208-150110",
+   "at": "2026-12-08T15:06:47",
+   "selection": "with posted registry results",
+   "n_trials": 106,
+   "summariser_handler": "summariser_v6_gpt-5.4-mini_low",
+   "agent_handler": "trial_agent_v9_gpt-5.4-mini_low"
+  }
+ ]
 }

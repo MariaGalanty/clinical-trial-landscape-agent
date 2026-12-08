@@ -63,6 +63,21 @@ class AgentOutput(SummariserOutput):
     search_note: str  # what was searched and read, and why the outcome was or wasn't found
 
 
+# Outcome label, only for trials with a found outcome (src/outcome.py).
+# Trials without a found outcome get no label: unknown is not the same as no_efficacy_data.
+Outcome = Literal["positive", "negative", "mixed", "no_efficacy_data"]
+
+
+class OutcomeLabel(BaseModel):
+    """What the LLM returns: one outcome label for a trial, based on its claims."""
+
+    outcome: Outcome
+    primary_endpoint_kind: Literal["efficacy", "safety", "other"]  # what the primary endpoint measures
+    primary_endpoint_met: Literal["yes", "no", "unclear"]
+    reason: str  # one sentence: why this label
+    claim_ids: list[int]  # numbers of the claims the label is based on (checked in code)
+
+
 # ------ The full record, assembled by code ---
 class TrialSummary(BaseModel):
     # from the trial registery, no LLM
