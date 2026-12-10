@@ -5,6 +5,7 @@ description = "Evidence-grounded clinical trial landscape for a disease, with ci
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "duckdb>=2.0.1",
     "langchain-openai>=1.8.5",
     "langgraph>=1.2.24",
     "openai>=3.31.0",
@@ -32,7 +33,7 @@ build-backend = "setuptools.build_meta"
 package-dir = { "" = "src" }
 py-modules = [
     "registry", "pubmed", "drug", "schemas", "summarise", "llm_log",
-    "report", "web", "trial_agent", "chain", "outcome",
+    "report", "web", "trial_agent", "chain", "outcome", "qa_data", "qa_tools",
 ]
 
 [tool.pytest.ini_options]

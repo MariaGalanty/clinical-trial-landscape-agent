@@ -60,7 +60,9 @@ class SummariserOutput(BaseModel):
 class AgentOutput(SummariserOutput):
     """What the web agent returns: the summariser's output + a note on its search."""
 
-    search_note: str  # what was searched and read, and why the outcome was or wasn't found
+    search_note: (
+        str  # what was searched and read, and why the outcome was or wasn't found
+    )
 
 
 # Outcome label, only for trials with a found outcome (src/outcome.py).
@@ -72,10 +74,14 @@ class OutcomeLabel(BaseModel):
     """What the LLM returns: one outcome label for a trial, based on its claims."""
 
     outcome: Outcome
-    primary_endpoint_kind: Literal["efficacy", "safety", "other"]  # what the primary endpoint measures
+    primary_endpoint_kind: Literal[
+        "efficacy", "safety", "other"
+    ]  # what the primary endpoint measures
     primary_endpoint_met: Literal["yes", "no", "unclear"]
     reason: str  # one sentence: why this label
-    claim_ids: list[int]  # numbers of the claims the label is based on (checked in code)
+    claim_ids: list[
+        int
+    ]  # numbers of the claims the label is based on (checked in code)
 
 
 # ------ The full record, assembled by code ---
@@ -105,11 +111,42 @@ class TrialSummary(BaseModel):
 
     # from the citation check
     status: Status = "not_found"
-    dropped_claims: list[str] = []  # claims removed by the citation check, with their bad refs
-    search_note: str | None = None  # from the web agent: what it searched and why it stopped (not evidence)
+    dropped_claims: list[
+        str
+    ] = []  # claims removed by the citation check, with their bad refs
+    search_note: str | None = (
+        None  # from the web agent: what it searched and why it stopped (not evidence)
+    )
 
     # about the run
     handler: str
     n_tool_calls: int = 0
     searched_at: datetime
     run_id: str
+
+
+# ------ Q&A agent (src/qa_agent.py) -------
+
+
+class Statement(BaseModel):
+    """One statement of an answer, with the refs that support it"""
+
+    text: str
+    refs: list[
+        str
+    ]  # "sql:1" (a query result), "NCT00047723#1" (a claim), "NCT00047723" (a trial)
+
+
+class QAAnswer(BaseModel):
+    """What the LLM returns as its final answer (untrusted: refs are checked in code)."""
+
+    answerable: bool
+    # Field descriptions go into the JSON schema: the model reads them as it answers
+    statements: list[Statement] = Field(
+        description="Facts from tool results only, each with refs you saw. "
+        "Empty if you have no such facts, e.g. when the question cannot be answered."
+    )
+    not_answerable_reason: str | None = Field(
+        description="Why the data cannot answer the question, or which part is missing. "
+        "Explanations go here, never in statements."
+    )
