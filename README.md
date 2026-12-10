@@ -1,5 +1,7 @@
 # Clinical Trial Landscape Agent
 
+**Live demo:** https://clinical-trial-landscape.streamlit.app (static: results from earlier runs, no API key needed)
+
 Give it a disease, and it goes through every drug trial registered for that
 disease and writes a short, **cited** summary of what is known about each
 trial's outcome: did the drug work, was it safe, why was the trial stopped, is
