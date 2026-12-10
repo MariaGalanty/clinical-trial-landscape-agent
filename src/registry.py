@@ -3,6 +3,7 @@
 # from urllib.request import urlopen
 import urllib.request
 import json
+import re
 
 from urllib.parse import urlencode
 from typing import Any
@@ -205,6 +206,26 @@ def format_results(study: dict[str, Any]) -> str | None:
     if len(text) > RESULTS_MAX_CHARS:
         text = text[:RESULTS_MAX_CHARS] + "\n  [cut: more rows on ClinicalTrials.gov]"
     return text
+
+
+def names_disease(row, disease: str, term: str | None = None, exclude: list[str] = ()) -> bool:
+    """True if one of the trial's listed conditions names the disease.
+
+    The registry search also returns related diseases (e.g. 'spinal muscular atrophy'
+    finds prostate cancer and post-polio trials). A condition names the disease if it
+    has every word of the disease name, in any order ('Muscular Atrophy, Spinal'), or
+    the short term as a whole word ('SMA', not 'SMARD1'). Conditions containing an
+    `exclude` word are ignored, e.g. 'bulbar' for Kennedy's disease (spinal and bulbar
+    muscular atrophy)."""
+    words = set(re.findall(r"[a-z0-9]+", disease.lower()))
+    term_re = re.compile(rf"\b{re.escape(term.lower())}\b") if term else None
+    for condition in row.get("conditions", []):
+        text = condition.lower()
+        if any(x.lower() in text for x in exclude):
+            continue
+        if words <= set(re.findall(r"[a-z0-9]+", text)) or (term_re and term_re.search(text)):
+            return True
+    return False
 
 
 DRUG_TYPES = {"DRUG", "BIOLOGICAL", "GENETIC", "COMBINATION_PRODUCT"}

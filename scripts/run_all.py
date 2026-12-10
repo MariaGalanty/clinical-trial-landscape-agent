@@ -9,6 +9,12 @@ Usage:
   --snapshot  registry snapshot to use; if the file does not exist, it is downloaded
               from ClinicalTrials.gov and saved there
               (default: data/raw/<disease>_studies_raw.json)
+  --exclude   ignore conditions containing these words, e.g. --exclude bulbar kennedy
+              (Kennedy's disease is "spinal and bulbar muscular atrophy", not SMA)
+
+Only trials whose listed conditions name the disease are kept (registry.names_disease):
+the registry search also returns related diseases. Runs started before this filter
+existed keep their original selection.
 
 Resumable: trials already in trials.jsonl are skipped, so re-running the same command
 continues where it stopped. A trial that fails is not saved and is retried next time.
@@ -24,7 +30,7 @@ from pathlib import Path
 
 from chain import run_trial
 from llm_log import LOG_PATH
-from registry import DRUG_TYPES, fetch_all_studies, flatten_study, is_drug_trial
+from registry import DRUG_TYPES, fetch_all_studies, flatten_study, is_drug_trial, names_disease
 from report import print_summary
 from summarise import HANDLER as SUMMARISER_HANDLER
 from summarise import MODEL
@@ -85,6 +91,7 @@ def main() -> None:
     parser.add_argument("--term", help="short name used in web searches, e.g. ALS")
     parser.add_argument("--limit", type=int, help="run at most N trials now")
     parser.add_argument("--snapshot", type=Path, help="registry snapshot file")
+    parser.add_argument("--exclude", nargs="*", default=[], help="ignore conditions with these words")
     args = parser.parse_args()
 
     slug = slugify(args.disease)
@@ -95,8 +102,21 @@ def main() -> None:
     trials_path = out_dir / "trials.jsonl"
     meta_path = out_dir / "run_meta.json"
 
-    # 1. Select the drug trials
+    old_meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else None
+
+    # 1. Select the drug trials whose conditions name the disease. New runs always filter;
+    #    a run started before the filter existed (no condition_filter in its meta) is left as it was.
+    condition_filter = (
+        {"term": term, "exclude": args.exclude} if old_meta is None else old_meta.get("condition_filter")
+    )
     rows = [r for r in (flatten_study(s) for s in load_studies(args.disease, snapshot)) if is_drug_trial(r)]
+    if condition_filter is not None:
+        n_drug = len(rows)
+        rows = [
+            r for r in rows
+            if names_disease(r, args.disease, condition_filter["term"], condition_filter["exclude"])
+        ]
+        print(f"{n_drug - len(rows)} of {n_drug} drug trials dropped: their conditions do not name the disease")
 
     # 2. Skip trials already done (resume)
     done = set()
@@ -109,8 +129,8 @@ def main() -> None:
 
     # 3. Run metadata: written on the first run, checked and updated when resuming
     now = datetime.now(timezone.utc).isoformat()
-    if meta_path.is_file():
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    if old_meta is not None:
+        meta = old_meta
         if meta["model"] != MODEL:
             raise SystemExit(
                 f"This run used {meta['model']}, the code now uses {MODEL}. "
@@ -124,6 +144,7 @@ def main() -> None:
             "started_at": now,
             "snapshot": str(snapshot.relative_to(PROJECT_ROOT) if snapshot.is_relative_to(PROJECT_ROOT) else snapshot),
             "trial_filter": f"interventional; {', '.join(sorted(DRUG_TYPES))}; not placebo-only",
+            "condition_filter": condition_filter,  # conditions must name the disease or term
             "model": MODEL,
         }
     meta.update(

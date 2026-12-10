@@ -1,0 +1,22 @@
+{
+ "disease": "spinal muscular atrophy",
+ "search_term": "SMA",
+ "run_id": "spinal_muscular_atrophy-20261210-135648",
+ "started_at": "2026-12-10T12:56:48.587700+00:00",
+ "snapshot": "data\\raw\\spinal_muscular_atrophy_studies_raw.json",
+ "trial_filter": "interventional; BIOLOGICAL, COMBINATION_PRODUCT, DRUG, GENETIC; not placebo-only",
+ "condition_filter": {
+  "term": "SMA",
+  "exclude": [
+   "bulbar",
+   "spinobulbar",
+   "kennedy"
+  ]
+ },
+ "model": "gpt-5.4-mini",
+ "n_trials_selected": 103,
+ "summariser_handler": "summariser_v6_gpt-5.4-mini_low",
+ "agent_handler": "trial_agent_v9_gpt-5.4-mini_low",
+ "code_version": "v0.2-3-g49677b8-dirty",
+ "last_resumed_at": "2026-12-10T12:59:41.561543+00:00"
+}

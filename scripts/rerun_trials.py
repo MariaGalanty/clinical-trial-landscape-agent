@@ -4,9 +4,12 @@ Usage:
   uv run python scripts/rerun_trials.py "amyotrophic lateral sclerosis" --with-results --limit 5
   uv run python scripts/rerun_trials.py "amyotrophic lateral sclerosis" --with-results
   uv run python scripts/rerun_trials.py "amyotrophic lateral sclerosis" --nct NCT04220021 NCT05151471
+  uv run python scripts/rerun_trials.py "spinal muscular atrophy" --failed
 
   --with-results  trials that have results posted on ClinicalTrials.gov
   --nct           these trials only
+  --failed        trials where the web agent failed (no API credits, network error, ...).
+                  run_all.py saves those with the summariser's result, so it does not retry them.
 
 Same chain as run_all.py: summariser first, web agent only if the outcome is still not found.
 Resumable: trials already handled by the current summariser/agent version are skipped.
@@ -50,6 +53,8 @@ def main() -> None:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--with-results", action="store_true", help="trials with results posted in the registry")
     group.add_argument("--nct", nargs="+", help="these NCT IDs only")
+    group.add_argument("--failed", action="store_true",
+                       help="trials where the web agent failed (e.g. no API credits, network error)")
     parser.add_argument("--limit", type=int, help="re-run at most N trials now")
     args = parser.parse_args()
 
@@ -69,6 +74,11 @@ def main() -> None:
 
     if args.with_results:
         selected = [nct for nct in records if rows[nct]["results"]]
+    elif args.failed:
+        selected = [
+            nct for nct in records
+            if (json.loads(records[nct]).get("search_note") or "").startswith("Agent failed")
+        ]
     else:
         unknown = [n for n in args.nct if n not in records]
         if unknown:
@@ -76,7 +86,10 @@ def main() -> None:
         selected = args.nct
 
     current = {SUMMARISER_HANDLER, AGENT_HANDLER}
-    pending = [n for n in selected if json.loads(records[n])["handler"] not in current]
+    # Failed trials are re-run even on the current versions: their agent step never finished
+    pending = selected if args.failed else [
+        n for n in selected if json.loads(records[n])["handler"] not in current
+    ]
     todo = pending[: args.limit]
 
     run_id = f"{meta['run_id']}-rerun-{datetime.now():%Y%m%d-%H%M%S}"
@@ -107,7 +120,8 @@ def main() -> None:
         meta.setdefault("reruns", []).append({
             "run_id": run_id,
             "at": datetime.now().isoformat(timespec="seconds"),
-            "selection": "with posted registry results" if args.with_results else ", ".join(args.nct),
+            "selection": "with posted registry results" if args.with_results
+            else "agent failed" if args.failed else ", ".join(args.nct),
             "n_trials": len(changes),
             "summariser_handler": SUMMARISER_HANDLER,
             "agent_handler": AGENT_HANDLER,
